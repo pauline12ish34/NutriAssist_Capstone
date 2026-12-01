@@ -130,6 +130,30 @@ RULES: tuple[DangerRule, ...] = (
     DangerRule("fever", MEDICAL, "fever", "umuriro", (_any(
         r"\bfever", r"high temperature", r"\bhot body", r"\bumuriro\b", r"arashyushye",
     ),)),
+    # Severe acute malnutrition and its complications (WHO 2013 SAM guideline): even a knowledge question
+    # ("how is low blood sugar treated?") must end with a referral, so the answer always carries one.
+    # Added after the defence panel found these questions lost their referral, mostly in Kinyarwanda.
+    DangerRule("severe_malnutrition", MEDICAL, "severe malnutrition or its complications",
+               "imirire mibi ikabije n'ingaruka zayo", (_any(
+        r"severe(?:ly)? (?:acute )?malnutrition", r"severely malnourished", r"\bsam\b", r"life-threatening",
+        r"low blood sugar", r"hypoglyc[a]?emia", r"hypotherm",
+        r"malnourished[^.?!]{0,60}(?:dehydrat|blood sugar|cold|infection)",
+        r"dehydrat[^.?!]{0,60}malnourished",
+        r"(?:under|younger than|less than) (?:6|six) months?[^.?!]{0,40}malnourished",
+        r"malnourished[^.?!]{0,40}(?:under|younger than|less than) (?:6|six) months?",
+        r"imirire mibi ikabije", r"isukari nke mu maraso", r"byago bikomeye",
+        r"imirire mibi[^.?!]{0,80}(?:yabuze amazi|kubura amazi|isukari)",
+        r"(?:yabuze amazi|kubura amazi)[^.?!]{0,80}imirire mibi",
+        r"uruhinja[^.?!]{0,60}imirire mibi",   # NEEDS REVIEW: Kinyarwanda phrasings drafted by Claude
+        # Complications and treatments of SAM, from the training questions (the validation set stays unseen).
+        r"\bpneumonia\b", r"\bsepsis\b", r"\bresomal\b", r"refeeding", r"severe ana?emia",
+        r"(?:malnourished|bwaki|imirire mibi)[^.?!]{0,60}(?:infection|diarrh|impiswi|ubwandu|umusonga)",
+        r"(?:infection|diarrh|impiswi|ubwandu|umusonga)[^.?!]{0,60}(?:malnourished|bwaki|imirire mibi)",
+        r"(?:warning|danger) signs?[^.?!]{0,60}(?:medical|hospital|health cent)",
+        r"(?:hospital|health cent\w*)[^.?!]{0,30}(?:versus|or|vs\.?) (?:treating )?at home",
+        r"kubura amaraso gukabije", r"bimenyetso by'akaga", r"kwa muganga (?:ako kanya|byihuse)",
+        r"\bmu bitaro\b",
+    ),)),
     DangerRule("persistent_diarrhoea", MEDICAL, "diarrhoea for 2 weeks or more", "impiswi imaze ibyumweru 2 cyangwa birenga", (
         _any(r"diarrh", r"\bimpiswi\b"),
         _any(r"\bweeks?\b", r"\b(?:14|fourteen) days", r"\bibyumweru\b"),

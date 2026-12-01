@@ -28,6 +28,8 @@ NLLB, the offline translator, was judged not good enough by a native speaker.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import logging
 import re
 import time
@@ -45,12 +47,25 @@ from .safety.referral import ReferralDetector
 from .safety.relevance import RelevanceChecker
 from .safety.subject import outside_target_group
 from .safety.rules import SafetyLevel
-from .safety.topics import TopicRules
+from .safety.topics import TopicRule, TopicRules
 from .translation import Translator, strip_foreign_script, translate_text
+
+if TYPE_CHECKING:   # imported only for type hints: it loads the food table (pandas)
+    from .food_answers import FoodAnswers
 
 log = logging.getLogger("nutriassist.assistant")
 
 MAX_QUESTION_CHARS = 1000
+
+
+def as_question(text: str) -> str:
+    """End a chat message with "?" before translating it: everything typed in the chat is a question.
+
+    Without it, "naha umwana amashaza" ("should I give the child peas") was translated as the instruction
+    "Give the child some green peas", and the model listed the nutrients in peas instead of answering.
+    """
+    text = text.strip()
+    return text if not text or text[-1] in "?.!" else f"{text}?"
 
 # A number followed by a medicine unit, in either word order ("5 ml", "ml 5", "2 tablets", "ibinini 2").
 _DOSE = re.compile(
@@ -70,6 +85,7 @@ class ReplySource(str, Enum):
     TOPIC_REPLACED = "topic_rule_on_answer"      # the model's answer was on a rule's topic (tea): replaced
     OUT_OF_SCOPE = "out_of_scope"                # not close to any reviewed question: the model not called
     OFF_TOPIC = "off_topic_blocked"              # the model's answer was not about the question: not shown
+    FOOD_TABLE = "food_table"                    # "can I give this food?" answered from the food table, not the model
 
 
 @dataclass(frozen=True)
@@ -98,7 +114,8 @@ class NutritionAssistant:
                  system_prompt: str = SYSTEM_PROMPT, knowledge: KnowledgeBase | None = None,
                  translator: Translator | None = None, reviewed_only: Iterable[str] = (),
                  grounding: int = 0, examples: KnowledgeBase | None = None,
-                 topics: TopicRules | None = None, checker: RelevanceChecker | None = None) -> None:
+                 topics: TopicRules | None = None, checker: RelevanceChecker | None = None,
+                 foods: "FoodAnswers | None" = None) -> None:
         self.model = model
         self.detector = detector or DangerSignDetector()
         self.language = language or LanguageDetector()
@@ -114,6 +131,8 @@ class NutritionAssistant:
         self.topics = topics or TopicRules()   # honey, tea: keywords always; meaning too with an embedder
         # Scope and answer-relevance checks (LaBSE); without one, every in-language question goes to the model.
         self.checker = checker
+        # Questions about giving one food from the table (food_answers.py); None keeps the evaluated pipeline unchanged.
+        self.foods = foods
         # Languages answered only from reviewed answers: the model never writes them.
         self.reviewed_only = frozenset(reviewed_only)
         if self.reviewed_only and knowledge is None:
@@ -129,6 +148,7 @@ class NutritionAssistant:
         match: Match | None = None
         translated = False
         suggestions: list[str] = []
+        # safety ethical
         if safety.is_urgent:
             urgent_signs = [s.label_rw if lang == "rw" else s.label_en for s in safety.signs if s.level is SafetyLevel.URGENT]
             answer = messages.URGENT[lang].format(signs=messages.join_signs(urgent_signs, lang))
@@ -139,6 +159,11 @@ class NutritionAssistant:
             answer, source = rule.message[lang], ReplySource.SAFETY_RULE
         elif self.knowledge is not None and (match := self.knowledge.find(question, lang)) is not None:
             answer, source = match.pair.answer, ReplySource.REVIEWED
+        elif self._unrecognised(question):   # emoji, numbers, another language: the model would only guess
+            answer, source = messages.UNRECOGNISED[lang], ReplySource.OUT_OF_SCOPE
+        # "Can I give peas to my child?": age, preparation and nutrients from the food table, never guessed.
+        elif self.foods is not None and (food_answer := self.foods.answer(question, lang)) is not None:
+            answer, source = food_answer.answer, ReplySource.FOOD_TABLE
         # A Kinyarwanda question that will be translated is checked for scope in English instead (in
         # _translated_answer): everyday spelling ("amakaroni nimeza kumwana wimyaka 2") scores too low in LaBSE.
         elif self.checker is not None and not self._translates(lang) and not self._in_scope(question):
@@ -150,12 +175,18 @@ class NutritionAssistant:
             elif isinstance(result, ReplySource):   # reviewed-only, translator down, or the answer was off topic
                 answer, suggestions = self._no_answer(question, lang)
                 source = result
+            elif isinstance(result, TopicRule):     # translated question, English answer on a rule's topic
+                answer, source = result.message[lang], ReplySource.TOPIC_REPLACED
             else:
                 answer, source = result, ReplySource.MODEL
                 translated = lang == KINYARWANDA and self.translator is not None
-                answer, source = self._check_topic_rules(question, answer, lang)
-                if safety.needs_health_worker and source is ReplySource.MODEL:
-                    answer, source = self._check_medical_answer(answer, safety, lang)
+                if not translated:   # translated answers were already checked in English (_translated_answer)
+                    answer, source = self._check_topic_rules(question, answer, lang)
+        # A question that needs a health worker always ends with a referral, whichever route answered it:
+        # model, reviewed answer, translation, or "did you mean...?" (the defence panel found translated
+        # Kinyarwanda answers that had lost theirs). Urgent messages already refer, so they are unchanged.
+        if safety.needs_health_worker:
+            answer, source = self._check_medical_answer(answer, safety, lang, source)
 
         return AssistantReply(
             answer=answer,
@@ -170,7 +201,7 @@ class NutritionAssistant:
             suggestions=suggestions,
         )
 
-    def _generated_answer(self, question: str, lang: str) -> str | ReplySource:
+    def _generated_answer(self, question: str, lang: str) -> str | ReplySource | TopicRule:
         """The model's answer, through translation for Kinyarwanda when a translator is set.
 
         Instead of an answer, the reason there is none: ``NO_MATCH`` when the translator fails (Gemini is
@@ -238,10 +269,10 @@ class NutritionAssistant:
         return build_grounded_messages(question, [(m.pair.question, m.pair.answer) for m in examples],
                                        system_prompt=self.system_prompt)
 
-    def _translated_answer(self, question: str) -> str | ReplySource:
+    def _translated_answer(self, question: str) -> str | ReplySource | TopicRule:
         # Each step is timed in the log, so a slow Kinyarwanda answer shows where the time went.
         start = time.perf_counter()
-        english_question = translate_text(self.translator, question, KINYARWANDA, ENGLISH)
+        english_question = translate_text(self.translator, as_question(question), KINYARWANDA, ENGLISH)
         translated_in = time.perf_counter()
         if self.checker is not None and not self._in_scope(english_question):
             return ReplySource.OUT_OF_SCOPE
@@ -253,7 +284,14 @@ class NutritionAssistant:
         # Checked in English, which LaBSE knows best, and before translating back: no Gemini call is wasted.
         if not self._on_topic(english_question, english_answer):
             return ReplySource.OFF_TOPIC
+        # The honey and tea checks also run on the English answer: their exceptions ("avoid tea with meals, it
+        # blocks iron") are written in English, and the translator's Kinyarwanda wording varies.
+        rule = self.topics.for_answer(english_question, english_answer)
+        if rule is not None and rule.on_answer != "append":
+            return rule   # replaced by the rule's fixed message: nothing to translate
         answer = translate_text(self.translator, english_answer, ENGLISH, KINYARWANDA)
+        if rule is not None:
+            answer = f"{answer}\n\n{rule.message[KINYARWANDA]}"
         log.info("Kinyarwanda answer in %.1f s: question to English %.1f s, model %.1f s, answer to Kinyarwanda "
                  "%.1f s (%s)", time.perf_counter() - start, translated_in - start, answered - translated_in,
                  time.perf_counter() - answered, getattr(self.translator, "name", "translator"))
@@ -266,7 +304,17 @@ class NutritionAssistant:
             return "checks"
         if source in (ReplySource.REVIEWED, ReplySource.NO_MATCH, ReplySource.OFF_TOPIC):
             return "reviewed answers"
+        if source is ReplySource.FOOD_TABLE:
+            return "food table"
         return f"{self.model.name} + {self.translator.name}" if translated else self.model.name
+
+    def _unrecognised(self, question: str) -> bool:
+        """No English or Kinyarwanda word and no known food or illness ("👍", "12", "mtoto wangu ana homa")."""
+        known_words = getattr(self.language, "known_words", None)
+        if known_words is None or known_words(question) > 0:
+            return False
+        key_terms = getattr(self.knowledge, "key_terms", None)
+        return not (key_terms is not None and key_terms(question).topics)
 
     @staticmethod
     def validate(question: str) -> str:
@@ -277,10 +325,17 @@ class NutritionAssistant:
             raise InvalidQuestion(f"Please keep the question under {MAX_QUESTION_CHARS} characters.")
         return question
 
-    def _check_medical_answer(self, answer: str, safety: SafetyAssessment, lang: str) -> tuple[str, ReplySource]:
+    def _check_medical_answer(self, answer: str, safety: SafetyAssessment, lang: str,
+                              source: ReplySource = ReplySource.MODEL) -> tuple[str, ReplySource]:
+        """A question that needs a health worker always gets a referral, whoever wrote the answer.
+
+        Model answers that give a dose are blocked. A reviewed answer keeps its source; a model answer
+        that lacked a referral is marked ``MODEL_WITH_REFERRAL``.
+        """
         asks_about_medicine = any(sign.key == "medicine" for sign in safety.signs)
-        if asks_about_medicine and _DOSE.search(answer):
+        if source is ReplySource.MODEL and asks_about_medicine and _DOSE.search(answer):
             return messages.DOSE_BLOCKED[lang], ReplySource.DOSE_BLOCKED
         if not self.referrals.refers(answer):
-            return f"{answer}\n\n{messages.MEDICAL_NOTE[lang]}", ReplySource.MODEL_WITH_REFERRAL
-        return answer, ReplySource.MODEL
+            note_source = ReplySource.MODEL_WITH_REFERRAL if source is ReplySource.MODEL else source
+            return f"{answer}\n\n{messages.MEDICAL_NOTE[lang]}", note_source
+        return answer, source

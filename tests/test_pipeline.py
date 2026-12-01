@@ -86,3 +86,11 @@ def test_builder_does_not_write_into_the_real_data_folder(workbook: Path, tmp_pa
     build_food_tables(workbook, output_dir=tmp_path / "processed", **_outputs(tmp_path))
     after = set(real_interim.glob("*")) if real_interim.exists() else set()
     assert after == before
+
+
+def test_a_kinyarwanda_message_is_translated_as_a_question():
+    # Defence follow-up: "naha umwana amashaza" without "?" was translated as an instruction.
+    from nutriassist.assistant import as_question
+    assert as_question("naha umwana amashaza") == "naha umwana amashaza?"
+    assert as_question("Naha umwana amashaza?") == "Naha umwana amashaza?"
+    assert as_question("  Umwana wanjye arwaye.  ") == "Umwana wanjye arwaye."

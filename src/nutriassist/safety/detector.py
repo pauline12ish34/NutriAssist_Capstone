@@ -44,8 +44,14 @@ def _negated(text: str, start: int) -> bool:
     return bool(_NEGATION.search(text[max(0, start - _NEGATION_WINDOW):start]))
 
 
+# Contractions typed without the apostrophe, as on many phones: "MY BABY CANT DRINK" was a missed danger sign.
+_BARE_CONTRACTIONS = re.compile(
+    r"\b(can|won|don|doesn|isn|didn|hasn|wasn|couldn|wouldn|shouldn|aren|haven)t\b")
+
+
 def normalise(text: str) -> str:
-    return " ".join(text.translate(_APOSTROPHES).lower().split())
+    text = " ".join(text.translate(_APOSTROPHES).lower().split())
+    return _BARE_CONTRACTIONS.sub(r"\1't", text)
 
 
 class DangerSignDetector:

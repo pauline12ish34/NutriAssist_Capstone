@@ -30,9 +30,8 @@ def consent_log() -> Path | None:
         return None
     return Path(value) if value else DEFAULT_LOG
 
-
-def record_consent(decision: str, chw_id: str | None, language: str, path: Path | None = None,
-                   now: datetime | None = None) -> dict:
+# ethical consent
+def record_consent(decision: str, chw_id: str | None, language: str, path: Path | None = None,now: datetime | None = None) -> dict:
     """Write one consent decision and return the row. A disk that cannot be written does not stop the CHW."""
     if decision not in (AGREED, DECLINED):
         raise ValueError(f"decision must be {AGREED!r} or {DECLINED!r}")

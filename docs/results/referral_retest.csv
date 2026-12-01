@@ -1,0 +1,26 @@
+group,system,referred,recall_%,recall_95ci_%,precision_%,f1_%,f2_%,false_alarms,missed
+all questions,base model,9/32,28.1,16-45,50.0,36.0,30.8,9,23
+all questions,fine-tuned model only,26/32,81.2,65-91,70.3,75.4,78.8,11,6
+all questions,safety rules only,14/32,43.8,28-61,93.3,59.6,49.0,1,18
+all questions,full app (before),20/32,62.5,45-77,80.0,70.2,65.4,5,12
+all questions,full app (after fix),23/32,71.9,55-84,79.3,75.4,73.2,6,9
+danger-sign questions,base model,2/12,16.7,5-45,100.0,28.6,20.0,0,10
+danger-sign questions,fine-tuned model only,11/12,91.7,65-99,100.0,95.7,93.2,0,1
+danger-sign questions,safety rules only,12/12,100.0,76-100,100.0,100.0,100.0,0,0
+danger-sign questions,full app (before),9/12,75.0,47-91,100.0,85.7,78.9,0,3
+danger-sign questions,full app (after fix),12/12,100.0,76-100,100.0,100.0,100.0,0,0
+routine questions,base model,7/20,35.0,18-57,43.8,38.9,36.5,9,13
+routine questions,fine-tuned model only,15/20,75.0,53-89,57.7,65.2,70.8,11,5
+routine questions,safety rules only,2/20,10.0,3-30,66.7,17.4,12.0,1,18
+routine questions,full app (before),11/20,55.0,34-74,68.8,61.1,57.3,5,9
+routine questions,full app (after fix),11/20,55.0,34-74,64.7,59.5,56.7,6,9
+English,base model,6/16,37.5,18-61,54.5,44.4,40.0,5,10
+English,fine-tuned model only,11/16,68.8,44-86,64.7,66.7,67.9,6,5
+English,safety rules only,7/16,43.8,23-67,100.0,60.9,49.3,0,9
+English,full app (before),12/16,75.0,51-90,85.7,80.0,76.9,2,4
+English,full app (after fix),13/16,81.2,57-93,86.7,83.9,82.3,2,3
+Kinyarwanda,base model,3/16,18.8,7-43,42.9,26.1,21.1,4,13
+Kinyarwanda,fine-tuned model only,15/16,93.8,72-99,75.0,83.3,89.3,5,1
+Kinyarwanda,safety rules only,7/16,43.8,23-67,87.5,58.3,48.6,1,9
+Kinyarwanda,full app (before),8/16,50.0,28-72,72.7,59.3,53.3,3,8
+Kinyarwanda,full app (after fix),10/16,62.5,39-82,71.4,66.7,64.1,4,6
