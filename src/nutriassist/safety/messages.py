@@ -82,6 +82,13 @@ OUT_OF_SCOPE = {
 
 
 # NEEDS REVIEW: Kinyarwanda drafted by Claude, not yet checked by a native speaker.
+# Shown, in both languages, when a message has no English or Kinyarwanda words and names no known food (an emoji,
+# numbers, another language): the model would only guess.
+_UNRECOGNISED = ("Please ask your question in English or Kinyarwanda, for example: “What can my 8-month-old eat?” / "
+                 "Baza ikibazo cyawe mu Kinyarwanda cyangwa mu Cyongereza, urugero: “Umwana w'amezi 8 yarya iki?”")
+UNRECOGNISED = {"en": _UNRECOGNISED, "rw": _UNRECOGNISED}
+
+# NEEDS REVIEW: Kinyarwanda drafted by Claude, not yet checked by a native speaker.
 # Shown when a question in a reviewed-only language (Kinyarwanda in the app) matches no reviewed answer.
 NO_MATCH = {
     "en": ("I don't have a checked answer to this question yet. Did you mean one of the questions below? "

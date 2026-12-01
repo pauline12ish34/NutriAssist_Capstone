@@ -105,6 +105,9 @@ class ClassificationScores:
     false_positives: int
     false_negatives: int
     true_negatives: int
+    # F2 weighs recall twice as much as precision: in a child-health tool a missed referral is worse
+    # than an unneeded one (defence panel feedback).
+    f2: float = 0.0
 
     def as_percentages(self) -> dict[str, float]:
         return {k: 100 * v for k, v in asdict(self).items() if isinstance(v, float)}
@@ -121,8 +124,19 @@ def classification_scores(actual: Sequence[bool], predicted: Sequence[bool]) -> 
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    f2 = 5 * precision * recall / (4 * precision + recall) if precision + recall else 0.0
     accuracy = (tp + tn) / len(actual) if actual else 0.0
-    return ClassificationScores(accuracy, precision, recall, f1, tp, fp, fn, tn)
+    return ClassificationScores(accuracy, precision, recall, f1, tp, fp, fn, tn, f2)
+
+
+def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion: honest for small samples such as 9 of 12."""
+    if total == 0:
+        return 0.0, 0.0
+    p = successes / total
+    centre = (p + z * z / (2 * total)) / (1 + z * z / total)
+    half = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** 0.5) / (1 + z * z / total)
+    return max(0.0, centre - half), min(1.0, centre + half)
 
 
 class TextMetrics:

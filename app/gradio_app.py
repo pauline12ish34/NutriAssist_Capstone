@@ -35,6 +35,7 @@ import gradio as gr  # noqa: E402
 from nutriassist.api.settings import (Settings, build_chat_model, build_checks, build_embedder,  # noqa: E402
                                       build_example_index, build_knowledge_base, build_translator,
                                       reviewed_only_languages)
+from nutriassist.food_answers import FoodAnswers  # noqa: E402
 from nutriassist.assistant import AssistantReply, InvalidQuestion, NutritionAssistant, ReplySource  # noqa: E402
 from nutriassist.inference.base import ChatModel, GenerationSettings  # noqa: E402
 from nutriassist.planner import FoodCatalogue, MealPlanner, PlanRequest  # noqa: E402
@@ -167,7 +168,7 @@ class Services:
         assistant = NutritionAssistant(model or load_model(), knowledge=knowledge, translator=translator,
                                        reviewed_only=reviewed_only_languages(settings, knowledge, translator),
                                        grounding=settings.grounding, examples=build_example_index(settings, embedder),
-                                       topics=topics, checker=checker)
+                                       topics=topics, checker=checker, foods=FoodAnswers.load())
         catalogue = FoodCatalogue.load()
         return cls(assistant, catalogue, MealPlanner(catalogue))
 

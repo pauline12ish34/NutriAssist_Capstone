@@ -111,6 +111,7 @@ class SpaceClient:
             raise ApiError("Cannot reach the assistant's server.") from error
         return {"status": "ok", "model": f"{self.space} (ZeroGPU)", "demo_mode": False, "version": __version__}
 
+#    ethical danger signs
     def chat(self, question: str) -> dict:
         triage = _triage()
         # Danger signs and questions about adults or older children (a grandmother, a 15-year-old) are answered by the same
@@ -121,8 +122,8 @@ class SpaceClient:
             except InvalidQuestion:
                 pass   # too long, for example: the Space gives the usual message
         try:
-            reply = self._connect(self.space, self.hf_token).predict(question, self.api_token,
-                                                                     api_name="/chat_json")
+            reply = self._connect(self.space, self.hf_token).predict(question, self.api_token, api_name="/chat_json")
+       
         except Exception as error:   # Space asleep, starting, out of GPU time, or the network failed
             raise ApiError(WAKING_UP) from error
         if not isinstance(reply, dict):

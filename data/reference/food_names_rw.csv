@@ -36,12 +36,12 @@ food_cdff83c8e588,carrots raw,carrots,karoti,,caloric_value,yes,Vitamin A not re
 food_8ca0fb4a8b45,pumpkin cooked,cooked pumpkin,igihaza gitetse,igihaza,caloric_value,yes,
 food_23a1367f4284,cabbage raw,cabbage,amashu,ishu,vitamin_c,yes,
 food_8f3359582350,baked potato,cooked potato,ibirayi bitetse,ibirayi;ikirayi,caloric_value,yes,
-,,isombe (cooked cassava leaves),isombe,,,no,Not in workbook; needs a Rwanda/FAO food composition source
+,,isombe (cooked cassava leaves),isombe,isombe;sombe,,no,Not in workbook; needs a Rwanda/FAO food composition source
 ,,small dried fish (Lake Kivu sardine),isambaza,,,no,Not in workbook; needs a Rwanda/FAO food composition source
 ,,small dried fish,indagara,,,no,Not in workbook; needs a Rwanda/FAO food composition source
 ,,fermented milk,ikivuguto,,,no,Not in workbook; needs a Rwanda/FAO food composition source
 ,,porridge,igikoma,,,no,Recipe; depends on flour and additions
-,,stiff porridge,ubugali,,,no,Recipe; depends on flour
+,,stiff porridge,ubugali,ubugali;ugali;umutsima,,no,Recipe; depends on flour
 ,,sorghum-soy-maize blended flour,sosoma,,,no,Not in workbook
 ,,tree tomato,ibinyomoro,,,no,Not in workbook
 ,,passion fruit,marakuja,,,no,Workbook row has unreliable micronutrients

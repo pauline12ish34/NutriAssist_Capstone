@@ -100,7 +100,8 @@ class TestKnowledgeBase:
     def test_evaluation_can_leave_out_held_out_pairs_and_paraphrases(self):
         train_only = load_pairs(splits={"train"})
         assert train_only and all(len(wordings) >= 1 for _, wordings in train_only)
-        no_paraphrases = load_pairs(paraphrase_splits=[])
+        # The local dish names (sombe, ugali) belong to training pairs only, so they are left out here too.
+        no_paraphrases = load_pairs(paraphrase_splits=[], local_names=None)
         assert all(len(wordings) == 1 for _, wordings in no_paraphrases)
 
 
@@ -378,3 +379,14 @@ class TestTranslationCache:
             whole_text = True
 
         assert CachingTranslator(WholeText()).whole_text and not CachingTranslator(FakeTranslator()).whole_text
+
+
+@pytest.mark.parametrize("question, lang, pair_id", [
+    ("Is sombe good for my child?", "en", "en-food-01"),
+    ("Sombe ni nziza ku mwana?", "rw", "rw-food-01"),
+    ("Is ugali good for my child?", "en", "en-food-17"),
+])
+def test_everyday_names_of_local_dishes_find_the_reviewed_answer(question, lang, pair_id):
+    # Defence panel: "sombe" matched nothing and went to the model (data/QA_data/curated/local_name_wordings.jsonl).
+    match = KnowledgeBase.load().find(question, lang)
+    assert match is not None and match.pair.id == pair_id

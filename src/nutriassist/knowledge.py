@@ -36,6 +36,9 @@ from .terms import FOOD_NAMES, KeyTerms
 QA_MASTER = Path("data/QA_data/processed/qa_master.jsonl")
 EXTRA_WORDINGS = Path("data/QA_data/processed/extra_wordings.jsonl")   # approved in the wording review
 AUGMENTED = Path("data/QA_data/processed/augmented_rw.jsonl")           # approved Gemini drafts
+# Other names of local dishes ("sombe", a short spelling of isombe; "ugali" and "umutsima" for ubugali): the
+# defence panel found that "sombe" matched no reviewed answer and went to the model, which made things up.
+LOCAL_NAMES = Path("data/QA_data/curated/local_name_wordings.jsonl")
 DEFAULT_THRESHOLD = 0.75     # chosen on the validation split by scripts/evaluate_pipeline.py
 EMBEDDING_MODEL = "sentence-transformers/LaBSE"
 
@@ -95,7 +98,8 @@ def load_extra_wordings(path: str | Path | None = EXTRA_WORDINGS) -> dict[str, l
 def load_pairs(path: str | Path = QA_MASTER, splits: Iterable[str] | None = None,
                paraphrase_splits: Iterable[str] | None = None,
                extra_wordings: str | Path | None = EXTRA_WORDINGS,
-               augmented: str | Path | None = AUGMENTED) -> list[tuple[ReviewedPair, list[str]]]:
+               augmented: str | Path | None = AUGMENTED,
+               local_names: str | Path | None = LOCAL_NAMES) -> list[tuple[ReviewedPair, list[str]]]:
     """Reviewed pairs with the wordings to index for each.
 
     ``splits`` limits which pairs are loaded (all by default). Paraphrases are indexed only for pairs
@@ -106,8 +110,9 @@ def load_pairs(path: str | Path = QA_MASTER, splits: Iterable[str] | None = None
     splits = set(splits) if splits is not None else None
     paraphrase_splits = set(paraphrase_splits) if paraphrase_splits is not None else None
     extra = load_extra_wordings(extra_wordings)
-    for pair_id, wordings in load_extra_wordings(augmented).items():
-        extra.setdefault(pair_id, []).extend(wordings)
+    for source in (augmented, local_names):
+        for pair_id, wordings in load_extra_wordings(source).items():
+            extra.setdefault(pair_id, []).extend(wordings)
     pairs = []
     with Path(path).open(encoding="utf-8") as handle:
         for line in handle:

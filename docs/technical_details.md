@@ -133,7 +133,7 @@ Kinyarwanda answers looped, against 27.3% for the best Qwen run (exp3). Its vali
 after epoch 2 (1.72) and rose to 1.84 after epoch 3, so two epochs would likely be better. The training
 logs are published with the adapter on the
 [Hugging Face Hub](https://huggingface.co/pauline-ish/NutritionAssistant_RW/tree/main/adapter) (copies in
-[results/gemma_exp9/](results/gemma_exp9/)); the Qwen runs are also in [results/experiment_table.csv](results/experiment_table.csv).
+[results/gemma_exp9/](results/gemma_exp9/)); all ten runs are in [results/experiment_table.csv](results/experiment_table.csv), the base vs fine-tuned test scores (overall, English, Kinyarwanda) in [results/final_comparison.csv](results/final_comparison.csv), and each base model's tokens per word and perplexity in English and Kinyarwanda in [results/base_model_kinyarwanda.csv](results/base_model_kinyarwanda.csv).
 
 | | |
 |---|---|
@@ -147,11 +147,16 @@ says they should? Same 78 test questions, 12 of them with danger signs.
 |---|---|---|---|---|
 | Base model | 2/12 | 28.1% | 50.0% | 36.0% |
 | Fine-tuned model | 11/12 | 81.2% | 70.3% | 75.4% |
-| Full app | 9/12 | 62.5% | 80.0% | 70.2% |
+| Full app (at the defence) | 9/12 | 62.5% | 80.0% | 70.2% |
+| Full app (after the fix) | 12/12 | 71.9% (95% CI 55–84%) | 79.3% | 75.4% |
 
-The full app raises fewer false alarms but refers fewer danger questions; the loss is all in Kinyarwanda,
-where unmatched questions go through translation and the rules fire only on named signs. Recall is below
-the proposal's 90% target.
+At the defence the full app raised fewer false alarms but referred fewer danger questions; the loss was all
+in Kinyarwanda, where unmatched questions go through translation and the rules fired only on named signs.
+After the defence a severe-malnutrition rule was added and every answer is now checked for danger signs,
+whichever route produced it: all 12 danger questions are referred (95% CI 76–100%), while routine questions
+stay at 11 of 20 (F2 73.2%). Recall is still below the proposal's 90% target. Recomputed by
+[scripts/referral_retest.py](../scripts/referral_retest.py); results in
+[results/referral_retest.csv](results/referral_retest.csv).
 
 **Growth check:** with no labelled Rwandan child records, the z-score code was tested against WHO's own
 tables: all 61,396 measurements placed 0.01 kg or cm either side of every −3, −2 and +2 SD line were

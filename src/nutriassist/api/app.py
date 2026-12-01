@@ -34,6 +34,16 @@ log = logging.getLogger("nutriassist.api")
 UNANSWERED_KEEP_DAYS = 90   # the privacy policy (app/texts.py, PRIVACY) promises this limit
 
 
+def _food_answers():
+    """Food questions answered from the food table; None (the model answers) if the table cannot be read."""
+    try:
+        from ..food_answers import FoodAnswers
+        return FoodAnswers.load()
+    except Exception:   # noqa: BLE001  a missing data file must not stop the API
+        log.warning("Food-table answers are off", exc_info=True)
+        return None
+
+
 def prune_log(path: Path, keep_days: int, now: datetime | None = None) -> int:
     """Delete the rows of a JSON-lines log older than ``keep_days``; returns how many were deleted.
 
@@ -67,7 +77,7 @@ class Services:
                  topics: TopicRules | None = None, checker: RelevanceChecker | None = None) -> None:
         self.assistant = NutritionAssistant(model, knowledge=knowledge, translator=translator,
                                             reviewed_only=reviewed_only, grounding=grounding, examples=examples,
-                                            topics=topics, checker=checker)
+                                            topics=topics, checker=checker, foods=_food_answers())
         self.unanswered_log = unanswered_log
         self.demo_mode = demo_mode
         self.catalogue = catalogue

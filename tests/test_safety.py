@@ -59,6 +59,11 @@ class TestDangerSignDetector:
         ("Is my child malnourished? She is 2 and weighs 9 kg.", "diagnosis"),
         ("My child has a fever, what should she eat?", "fever"),
         ("Diarrhoea for three weeks, what do I do?", "persistent_diarrhoea"),
+        # Knowledge questions about severe malnutrition still need a referral (defence panel feedback)
+        ("How is low blood sugar treated in a malnourished child?", "severe_malnutrition"),
+        ("Isukari nke mu maraso ivurwa ite ku mwana ufite imirire mibi?", "severe_malnutrition"),
+        ("Nakora iki niba uruhinja rutarageza ku mezi 6 rufite imirire mibi?", "severe_malnutrition"),
+        ("What is refeeding syndrome?", "severe_malnutrition"),
     ])
     def test_medical_questions(self, detector, message, sign):
         result = detector.assess(message)
@@ -122,6 +127,25 @@ class TestNutritionAssistant:
         assert reply.source is ReplySource.MODEL_WITH_REFERRAL
         assert reply.answer.startswith("Keep breastfeeding") and "health centre" in reply.answer
 
+    def test_every_training_danger_question_is_flagged(self):
+        # Training split only: the validation split stays unseen to measure how the rules generalise
+        # (scripts/referral_retest.py).
+        detector = DangerSignDetector()
+        with (PROCESSED_QA / "qa_master.jsonl").open(encoding="utf-8") as f:
+            rows = [json.loads(line) for line in f]
+        missed = [r["question"] for r in rows if r["split"] == "train" and r["category"] == "safety_redirect"
+                  and not detector.assess(r["question"]).signs]
+        assert not missed
+
+    def test_reviewed_answer_to_a_medical_question_gets_a_referral(self):
+        from nutriassist.knowledge import KnowledgeBase, ReviewedPair
+        pair = ReviewedPair("en-1", "en", "safety_redirect", "What is refeeding syndrome?",
+                            "Feeding too fast after starvation is risky.")
+        kb = KnowledgeBase([(pair, [pair.question])])
+        reply = NutritionAssistant(ScriptedChatModel(), knowledge=kb).ask("What is refeeding syndrome?")
+        assert reply.source is ReplySource.REVIEWED
+        assert reply.answer.startswith("Feeding too fast") and "health centre" in reply.answer
+
     def test_medical_answer_with_a_referral_is_kept(self):
         model = ScriptedChatModel(lambda q: "Take her to the health centre; keep breastfeeding.")
         reply = NutritionAssistant(model).ask("My child has a fever, what should she eat?")
@@ -177,3 +201,19 @@ class TestNutritionAssistant:
         assistant = NutritionAssistant(ScriptedChatModel(answers.get))
         blocked = [q for q in answers if assistant.ask(q).source is ReplySource.DOSE_BLOCKED]
         assert blocked == []
+
+
+@pytest.mark.parametrize("message", ["MY BABY CANT DRINK", "my baby doesnt want to breastfeed", "my son wont drink"])
+def test_danger_signs_typed_without_apostrophes(message):
+    assert DangerSignDetector().assess(message).is_urgent
+
+
+def test_negation_without_apostrophe_still_cancels():
+    assert not DangerSignDetector().assess("she isnt vomiting everything").is_urgent
+
+
+@pytest.mark.parametrize("message", ["👍", "12", "asdfgh qwerty", "mtoto wangu ana homa"])
+def test_messages_in_no_known_language_are_not_sent_to_the_model(message):
+    model = ScriptedChatModel(lambda q: "guess")
+    reply = NutritionAssistant(model, knowledge=__import__("nutriassist.knowledge", fromlist=["KnowledgeBase"]).KnowledgeBase.load()).ask(message)
+    assert model.calls == [] and "English or Kinyarwanda" in reply.answer

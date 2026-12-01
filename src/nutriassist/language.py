@@ -34,6 +34,7 @@ umwana abana uruhinja impinja umubyeyi ababyeyi mama nyina umugore utwite yonsa 
 ibiryo indyo amafunguro ifunguro amezi umwaka imyaka umunsi iminsi icyumweru igikoma amata
 nshobora ashobora yarya arye agomba ndetse nanone nte
 muraho mwaramutse mwiriwe murakoze amakuru afite ifite mfite wanjye wawe
+yanjye cyanjye ryanjye banjye zanjye byanjye wacu yacu nanjye nawe namuha naha nkore iki
 """.split())
 
 # Kinyarwanda noun-class and verb prefixes ("umu-", "aba-", "ibi-", "ku-", ...). A word needs
@@ -68,6 +69,12 @@ class LanguageDetector:
             return LanguageGuess(self.default, 0.5)
         winner = KINYARWANDA if kinyarwanda > english else ENGLISH
         return LanguageGuess(winner, max(english, kinyarwanda) / (english + kinyarwanda))
+
+    def known_words(self, text: str) -> int:
+        """How many words of the message are recognised as English or Kinyarwanda (0: neither language)."""
+        guess_words = [w.strip("'") for w in _WORD.findall(text.lower().replace("'", "' "))]
+        return sum(w in _ENGLISH_WORDS or w in _KINYARWANDA_WORDS or bool(_KINYARWANDA_PREFIX.match(w))
+                   for w in guess_words if w)
 
     def __call__(self, text: str) -> str:
         return self.detect(text).language
