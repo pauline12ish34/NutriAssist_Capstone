@@ -90,9 +90,43 @@ the same model before fine-tuning:
 | chrF | 24.0 | 39.7 | +65% |
 | BLEU | 0.5 | 14.0 | +13.5 points |
 | Perplexity (lower is better) | 189.3 | 7.5 | −96% |
-| Referral F1 | 36.0% | 75.4% | +109% |
 | Answer in the question's language | 57.7% | 100% | +73% |
 | Numeric accuracy (±10%) | 25.3% | 30.5% | +21% |
+
+**Safety referrals.** Following the defence panel's feedback, recall comes first, because a missed referral
+is worse than an unneeded one. Danger-sign questions are reported separately from routine advice, with 95%
+Wilson intervals. A referral is detected by a fixed list of referral phrases in English and Kinyarwanda
+(`ReferralDetector`), applied to both the reference answer and the system's answer. Of the 78 test
+questions, 32 need a referral; 12 of these are danger signs.
+
+| System | Danger questions referred (95% CI) | Recall | Precision |
+|---|---|---|---|
+| Base model | 2 of 12 | 28.1% | 50.0% |
+| Fine-tuned model alone | 11 of 12 | 81.2% | 70.3% |
+| Full application at the defence | 9 of 12 (47–91%) | 62.5% | 80.0% |
+| Full application after the fix | **12 of 12 (76–100%)** | **71.9%** | 79.3% |
+
+The fix added a severe-malnutrition rule (English and Kinyarwanda) and a referral check on every answer
+route. F2 rose from 65.4% to 73.2%. The remaining misses are routine advice, such as monthly weighing,
+mostly in Kinyarwanda answers that lost the referral sentence in translation. The "should refer" labels
+were not checked by a clinician, and 12 danger questions still give a wide interval, so treat these
+results as indicative. To reproduce them from the saved test answers, without running the model:
+
+```bash
+python scripts/referral_retest.py
+```
+
+**Changes after the defence** (report Section 4.3.7):
+- "Can I give [food] to my child?" for any of the 33 meal-planner foods is answered from the food table:
+  suitable age, WHO preparation for the food group, and nutrients per 100 g. The model does not answer
+  these, so it cannot make up details ([src/nutriassist/food_answers.py](src/nutriassist/food_answers.py)).
+- Local names: "sombe", "ugali" and "umutsima" are accepted as other names of **isombe** and **ubugali**
+  and get the reviewed answer.
+- Kinyarwanda questions get a question mark before translation, so they are not translated as instructions.
+- Danger signs typed without an apostrophe ("MY BABY CANT DRINK") are caught. Messages with no English
+  or Kinyarwanda words get a request to ask in one of the two languages.
+
+**Other results:**
 
 - **Growth check:** all 61,396 test measurements built from the WHO reference tables are classified correctly.
 - **Performance:** median 4.6 s per model answer on the Space; safety-rule answers in milliseconds. See
@@ -161,8 +195,10 @@ Streamlit Cloud deployment steps are in the [deployment guide](docs/deployment.m
 pytest
 ```
 
-516 automated tests (8 November 2026) cover the safety rules, scope checks, consent, answer matching, meal planner,
-growth check, API errors, dataset validation and the Streamlit pages. GitHub Actions runs them on every push
+546 automated tests cover the safety rules, scope checks, consent, answer matching, meal planner,
+growth check, API errors, dataset validation and the Streamlit pages. That is the 516 tests in the report's
+Section 4.5.3 plus 30 added after the defence, for the food-table answers, the severe-malnutrition rule,
+local food names and mixed-language input. GitHub Actions runs them on every push
 on Ubuntu, Windows and macOS (Python 3.12, plus 3.10 on Ubuntu); a passing run on `main` restarts the Hugging Face Space.
 Testing strategies and results are in the technical report.
 
